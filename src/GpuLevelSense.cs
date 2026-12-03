@@ -42,10 +42,10 @@ internal sealed class GpuLevelReading
 
 internal sealed class GpuLevelSense : IDisposable
 {
-    internal const string ProductModel = "ROG Astral RTX 5090 P32G Edition 20";
+    internal const string SupportedModels = "ASUS ROG Matrix RTX 5090 D V2 / ROG Astral RTX 5090";
 
-    private const uint ExpectedPciId = 0x2B8510DE;
-    private const uint ExpectedSubsystemId = 0x8A8C1043;
+    private const uint NvidiaVendorId = 0x10DE;
+    private static readonly uint[] SupportedDevices = { 0x2B85, 0x2B8C }; // RTX 5090 / RTX 5090 D V2
     private const int MaxPhysicalGpus = 64;
     private const int NvSuccess = 0;
     private const int NvInvalidHandle = -8;
@@ -188,24 +188,46 @@ internal sealed class GpuLevelSense : IDisposable
             IntPtr handle = handles[index];
             if (handle == IntPtr.Zero ||
                 pciIds(handle, out device, out subsystem, out revision, out external) != NvSuccess ||
-                device != ExpectedPciId || subsystem != ExpectedSubsystemId)
+                (device & 0xFFFF) != NvidiaVendorId || !IsSupportedDevice(device >> 16))
                 continue;
 
+            // The board sensor is the real compatibility check: a matching GPU without
+            // the expected controller is skipped instead of failing the whole read.
+            try
+            {
+                if (ReadRegisters(handle, ChipIdRegister, 1, registers)[0] != ChipId)
+                    continue;
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+
             if (match != IntPtr.Zero)
-                throw new InvalidOperationException("检测到多张同型号显卡，无法唯一识别姿态传感器。");
+                throw new InvalidOperationException("检测到多张带姿态传感器的同系列显卡，无法唯一识别。");
             match = handle;
         }
 
         if (match == IntPtr.Zero)
-            throw new InvalidOperationException("未检测到本机支持的 " + ProductModel + "（SUBSYS 8A8C1043）。");
-        if (ReadRegisters(match, ChipIdRegister, 1, registers)[0] != ChipId)
-            throw new InvalidOperationException("显卡板载控制器的标识与预期不符。");
+            throw new InvalidOperationException("未检测到本机支持的 " + SupportedModels +
+                "（DEV 2B85/2B8C，板载姿态控制器 0x89）。");
 
         var name = new StringBuilder(64);
         model = getName(match, name) == NvSuccess && name.Length != 0
             ? name.ToString()
-            : ProductModel;
+            : "ASUS RTX 5090";
         adapter = match;
+    }
+
+    private static bool IsSupportedDevice(uint device)
+    {
+        for (int index = 0; index < SupportedDevices.Length; index++)
+        {
+            if (SupportedDevices[index] == device)
+                return true;
+        }
+
+        return false;
     }
 
     private byte[] ReadRegisters(IntPtr handle, byte register, int length, IntPtr registers)

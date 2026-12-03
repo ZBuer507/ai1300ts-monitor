@@ -181,6 +181,10 @@ internal sealed class MonitorTrayPopup : Form
     {
         string supply = snapshot.SupplyModel;
         string gpu = snapshot.Gpu == null ? null : snapshot.Gpu.Model;
+        // The header line is narrow; the vendor prefix adds no value next to the PSU name.
+        if (!String.IsNullOrEmpty(gpu) &&
+            gpu.StartsWith("NVIDIA ", StringComparison.OrdinalIgnoreCase))
+            gpu = gpu.Substring("NVIDIA ".Length);
         if (String.IsNullOrEmpty(supply))
             return String.IsNullOrEmpty(gpu) ? "正在连接电源与显卡…" : gpu;
         return String.IsNullOrEmpty(gpu) ? supply : supply + "  ·  " + gpu;

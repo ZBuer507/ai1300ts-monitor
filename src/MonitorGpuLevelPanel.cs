@@ -199,7 +199,7 @@ internal sealed partial class MonitorWindow
                     !Int16.TryParse(values[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out z) ||
                     (x == 0 && y == 0 && z == 0) || (x == -1 && y == -1 && z == -1))
                     return null;
-                return new GpuLevelReading(x, y, z, GpuLevelSense.ProductModel);
+                return new GpuLevelReading(x, y, z, "ASUS RTX 5090");
             }
         }
         catch (Exception error)
